@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>앵무새 대탈출 3D: 중1 수학 정복!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
+
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #f0fdf4;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .hud-panel {
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 1rem;
+            padding: 0.75rem 1.25rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            pointer-events: auto;
+            border: 2px solid #22c55e;
+        }
+
+        #math-modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            z-index: 200;
+            text-align: center;
+            pointer-events: auto;
+            border: 4px solid #3b82f6;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        #game-over-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 300;
+            color: white;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .btn {
+            background-color: #3b82f6;
+            color: white;
+            font-family: 'Jua', sans-serif;
+            padding: 0.5rem 1.5rem;
+            border-radius: 0.75rem;
+            font-size: 1.25rem;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .btn:hover { background-color: #2563eb; transform: translateY(-2px); }
+        .btn:active { transform: translateY(0); }
+
+        #joypad {
+            display: none;
+            position: absolute;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: auto;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            touch-action: none;
+        }
+
+        #joypad-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 60px;
+            height: 60px;
+            background: #cbd5e1;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            pointer-events: none;
+        }
+
+        #freeze-timer-container {
+            width: 100%;
+            height: 12px;
+            background-color: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 8px;
+            display: none;
+            border: 1px solid #cbd5e1;
+        }
+
+        #freeze-timer-bar {
+            height: 100%;
+            background-color: #3b82f6;
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+            z-index: 400;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .difficulty-btn {
+            width: 250px;
+            margin: 8px;
+            padding: 16px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 1rem;
+            border: 4px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Jua', sans-serif;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .diff-easy { background-color: #86efac; color: #166534; border-color: #22c55e; }
+        .diff-normal { background-color: #93c5fd; color: #1e3a8a; border-color: #3b82f6; }
+        .diff-hard { background-color: #fca5a5; color: #7f1d1d; border-color: #ef4444; }
+        .diff-expert { background-color: #d8b4fe; color: #4c1d95; border-color: #a855f7; }
+        
+        .difficulty-btn:hover { transform: scale(1.05) translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.15); }
+
+        @media (max-width: 768px) {
+            #joypad { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 3D 렌더링 캔버스 -->
+        <canvas id="game-canvas"></canvas>
+
+        <!-- UI 레이어 -->
+        <div id="ui-layer">
+            <div class="flex justify-start items-start p-4">
+                <div class="hud-panel flex flex-col min-w-[280px]">
+                    <div class="text-xl text-gray-800 flex justify-between items-center">
+                        <span><i class="fa-solid fa-clock text-blue-500 mr-2"></i>생존 시간:</span>
+                        <span id="time-display" class="font-bold text-2xl text-blue-600">0</span>초
+                    </div>
+                    <div class="text-sm text-gray-600 mt-2 border-t pt-2 flex items-center gap-1">
+                        <span class="text-red-500">💡</span> <span>문제를 맞히면 공룡이 멈추지만 <br>더욱 빨라집니다!</span>
+                    </div>
+                    <div id="freeze-timer-container">
+                        <div class="text-xs text-blue-600 font-bold mb-1 flex justify-between">
+                            <span>❄️ 공룡 얼어붙음 상태</span>
+                            <span id="freeze-timer-text">2.5초</span>
+                        </div>
+                        <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                            <div id="freeze-timer-bar" class="h-full bg-blue-500" style="width: 100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 모바일 조이패드 -->
+        <div id="joypad">
+            <div id="joypad-knob"></div>
+        </div>
+
+        <!-- 수학 문제 모달 -->
+        <div id="math-modal">
+            <h2 class="text-3xl font-bold text-blue-600 mb-2">중1 수학 도전!</h2>
+            <p class="text-gray-600 mb-4 text-sm">정답을 맞히면 공룡이 2.5초 얼어붙지만 이후 속도가 상승합니다!</p>
+            
+            <div id="math-question" class="text-gray-800 mb-6 bg-gray-100 p-4 rounded-xl shadow-inner min-h-[120px] flex flex-col justify-center items-center">
+                <!-- 문제가 동적으로 렌더링됨 -->
+            </div>
+            
+            <div id="math-options" class="grid grid-cols-2 gap-4">
+                <!-- 옵션 버튼들이 여기에 동적으로 추가됨 -->
+            </div>
+            <p id="math-feedback" class="mt-4 text-lg font-bold h-6 text-red-500"></p>
+        </div>
+
+        <!-- 게임 오버 화면 -->
+        <div id="game-over-screen">
+            <h1 class="text-6xl font-bold text-red-500 mb-4 animate-bounce">게임 오버!</h1>
+            <p class="text-2xl mb-2">공룡에게 잡히고 말았습니다 😭</p>
+            <p class="text-xl mb-8">생존 시간: <span id="final-time" class="font-bold text-yellow-300 text-3xl">0</span>초</p>
+            <button id="restart-btn" class="btn text-2xl px-8 py-4 bg-green-500 hover:bg-green-600">처음으로</button>
+        </div>
+
+        <div id="start-screen">
+            <h1 class="text-5xl md:text-7xl font-bold text-green-600 mb-2 drop-shadow-md text-center">앵무새 대탈출</h1>
+            <p class="text-xl md:text-2xl text-gray-700 mb-8 font-bold text-center">중1 수학 정복 3D</p>
+            <div class="flex flex-col gap-2 items-center">
+                <button class="difficulty-btn diff-easy" data-level="easy">초급 (느림)</button>
+                <button class="difficulty-btn diff-normal" data-level="normal">중급 (보통)</button>
+                <button class="difficulty-btn diff-hard" data-level="hard">상급 (빠름)</button>
+                <button class="difficulty-btn diff-expert" data-level="expert">최상급 (아주 빠름)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM 요소
+        const container = document.getElementById('game-container');
+        const canvas = document.getElementById('game-canvas');
+        const timeDisplay = document.getElementById('time-display');
+        const freezeTimerContainer = document.getElementById('freeze-timer-container');
+        const freezeTimerBar = document.getElementById('freeze-timer-bar');
+        const freezeTimerText = document.getElementById('freeze-timer-text');
+        const mathModal = document.getElementById('math-modal');
+        const mathQuestionEl = document.getElementById('math-question');
+        const mathOptionsContainer = document.getElementById('math-options');
+        const mathFeedback = document.getElementById('math-feedback');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalTimeDisplay = document.getElementById('final-time');
+        const restartBtn = document.getElementById('restart-btn');
+        const joypad = document.getElementById('joypad');
+        const joypadKnob = document.getElementById('joypad-knob');
+        const startScreen = document.getElementById('start-screen');
+        const difficultyBtns = document.querySelectorAll('.difficulty-btn');
+
+        const diffSettings = {
+            'easy': { speed: 3.0, speedInc: 0.1, incInterval: 10, freeze: 3500 },
+            'normal': { speed: 4.5, speedInc: 0.2, incInterval: 8, freeze: 2500 },
+            'hard': { speed: 6.0, speedInc: 0.35, incInterval: 6, freeze: 2000 },
+            'expert': { speed: 7.5, speedInc: 0.5, incInterval: 5, freeze: 1500 }
+        };
+        let currentDiff = 'normal';
+
+        // 게임 논리 상태
+        let gameState = {
+            isRunning: false,
+            isPaused: false,
+            surviveTime: 0,
+            lastFrameTime: 0,
+            freezeEndTime: 0,
+            isDinoFrozen: false,
+            currentFreezeDuration: 2500
+        };
+
+        const entitySize = { raccoon: 40, dinosaur: 60, item: 30 };
+
+        const raccoon = {
+            x: 0, y: 0,
+            vx: 0, vy: 0,
+            speed: 5.5,
+            targetSpeedX: 0, targetSpeedY: 0
+        };
+
+        const dinosaur = {
+            x: 0, y: 0,
+            baseSpeed: 4.2,
+            currentSpeed: 4.2
+        };
+
+        let items = []; // 2D 로직 상의 아이템 배열
+        let correctAnswer = 0;
+        let animationFrameId;
+        let survivalTimerId;
+        
+        // 입력 상태
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            w: false, a: false, s: false, d: false
+        };
+
+        const touchState = {
+            active: false,
+            startX: 0, startY: 0,
+            currentX: 0, currentY: 0
+        };
+
+        // --- 3D 렌더링 설정 ---
+        let scene, camera, renderer;
+        let parrot3D, dino3D, iceBlock3D;
+        let wingL, wingR, dinoLegL, dinoLegR;
+        let particles3D = [];
+        let items3D = []; // 3D 메시 연동 배열
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xdcfce7);
+
+            // 카메라 세팅 (약간 비스듬히 내려다보는 뷰)
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 3000);
+            
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            // 조명
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            dirLight.position.set(100, 300, 100);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.left = -500;
+            dirLight.shadow.camera.right = 500;
+            dirLight.shadow.camera.top = 500;
+            dirLight.shadow.camera.bottom = -500;
+            scene.add(dirLight);
+
+            // 바닥 (격자무늬 효과를 위해 약간 어두운 점들 대신 심플한 플레인 사용)
+            const floorGeo = new THREE.PlaneGeometry(3000, 3000);
+            const floorMat = new THREE.MeshLambertMaterial({ color: 0xa7f3d0 });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // 앵무새 모델 생성
+            createParrot3D();
+            
+            // 공룡 모델 생성
+            createDino3D();
+
+            updateCameraSize();
+        }
+
+        function createParrot3D() {
+            parrot3D = new THREE.Group();
+            
+            // 몸통 (빨강)
+            const bodyMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+            const bodyGeo = new THREE.SphereGeometry(12, 16, 16);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 15;
+            body.castShadow = true;
+            parrot3D.add(body);
+
+            // 머리
+            const headGeo = new THREE.SphereGeometry(8, 16, 16);
+            const head = new THREE.Mesh(headGeo, bodyMat);
+            head.position.set(6, 22, 0);
+            head.castShadow = true;
+            parrot3D.add(head);
+
+            // 부리 (노랑)
+            const beakMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+            const beakGeo = new THREE.ConeGeometry(4, 10, 8);
+            const beak = new THREE.Mesh(beakGeo, beakMat);
+            beak.rotation.z = -Math.PI / 2;
+            beak.position.set(14, 22, 0);
+            beak.castShadow = true;
+            parrot3D.add(beak);
+
+            // 날개 (파랑)
+            const wingMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+            const wingGeo = new THREE.BoxGeometry(10, 2, 15);
+            
+            wingL = new THREE.Mesh(wingGeo, wingMat);
+            wingL.position.set(0, 15, 12);
+            wingL.castShadow = true;
+            parrot3D.add(wingL);
+            
+            wingR = new THREE.Mesh(wingGeo, wingMat);
+            wingR.position.set(0, 15, -12);
+            wingR.castShadow = true;
+            parrot3D.add(wingR);
+
+            // 꼬리 (초록)
+            const tailMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+            const tailGeo = new THREE.BoxGeometry(12, 2, 8);
+            const tail = new THREE.Mesh(tailGeo, tailMat);
+            tail.position.set(-12, 12, 0);
+            tail.rotation.z = -Math.PI / 6;
+            tail.castShadow = true;
+            parrot3D.add(tail);
+
+            scene.add(parrot3D);
+        }
+
+        function createDino3D() {
+            dino3D = new THREE.Group();
+            
+            const dinoMat = new THREE.MeshLambertMaterial({ color: 0x166534 }); // 짙은 녹색
+            
+            // 몸통
+            const bodyGeo = new THREE.BoxGeometry(30, 25, 20);
+            const body = new THREE.Mesh(bodyGeo, dinoMat);
+            body.position.set(0, 20, 0);
+            body.castShadow = true;
+            dino3D.add(body);
+
+            // 머리
+            const headGeo = new THREE.BoxGeometry(18, 18, 16);
+            const head = new THREE.Mesh(headGeo, dinoMat);
+            head.position.set(20, 35, 0);
+            head.castShadow = true;
+            dino3D.add(head);
+
+            // 이빨 (흰색)
+            const toothMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const toothGeo = new THREE.BoxGeometry(20, 4, 18);
+            const tooth = new THREE.Mesh(toothGeo, toothMat);
+            tooth.position.set(22, 28, 0);
+            dino3D.add(tooth);
+
+            // 눈 (빨강)
+            const eyeMat = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+            const eyeGeo = new THREE.SphereGeometry(2, 8, 8);
+            const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeL.position.set(25, 38, 9);
+            dino3D.add(eyeL);
+            const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+            eyeR.position.set(25, 38, -9);
+            dino3D.add(eyeR);
+
+            // 다리
+            const legGeo = new THREE.BoxGeometry(10, 15, 8);
+            dinoLegL = new THREE.Mesh(legGeo, dinoMat);
+            dinoLegL.position.set(0, 7.5, 6);
+            dinoLegL.castShadow = true;
+            dino3D.add(dinoLegL);
+            
+            dinoLegR = new THREE.Mesh(legGeo, dinoMat);
+            dinoLegR.position.set(0, 7.5, -6);
+            dinoLegR.castShadow = true;
+            dino3D.add(dinoLegR);
+
+            // 꼬리
+            const tailGeo = new THREE.ConeGeometry(8, 25, 4);
+            const tail = new THREE.Mesh(tailGeo, dinoMat);
+            tail.rotation.z = Math.PI / 2;
+            tail.rotation.x = Math.PI / 4;
+            tail.position.set(-25, 20, 0);
+            tail.castShadow = true;
+            dino3D.add(tail);
+
+            // 얼음 큐브 (초기에는 투명/숨김)
+            const iceGeo = new THREE.BoxGeometry(50, 60, 40);
+            const iceMat = new THREE.MeshPhongMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.6, shininess: 100 });
+            iceBlock3D = new THREE.Mesh(iceGeo, iceMat);
+            iceBlock3D.position.set(5, 25, 0);
+            iceBlock3D.visible = false;
+            dino3D.add(iceBlock3D);
+
+            scene.add(dino3D);
+        }
+
+        // HTML (픽셀) 좌표를 3D 평면 좌표로 변환
+        function mapTo3D(x, y) {
+            return {
+                x: x - window.innerWidth / 2,
+                z: y - window.innerHeight / 2
+            };
+        }
+
+        function spawnMathSymbol3D(logicalItem) {
+            const pos3D = mapTo3D(logicalItem.x, logicalItem.y);
+            
+            // 황금 다이아몬드 (수학 문제 아이템)
+            const itemGeo = new THREE.OctahedronGeometry(12, 0);
+            const itemMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0xca8a04, shininess: 100 });
+            const itemMesh = new THREE.Mesh(itemGeo, itemMat);
+            
+            itemMesh.position.set(pos3D.x, 15, pos3D.z);
+            itemMesh.castShadow = true;
+            
+            scene.add(itemMesh);
+            items3D.push({ logicalId: logicalItem, mesh: itemMesh });
+        }
+
+        function createParticles3D(x, y, colorHex, count = 5) {
+            const pos3D = mapTo3D(x, y);
+            const pGeo = new THREE.BoxGeometry(4, 4, 4);
+            const pMat = new THREE.MeshLambertMaterial({ color: colorHex });
+
+            for (let i = 0; i < count; i++) {
+                const pMesh = new THREE.Mesh(pGeo, pMat);
+                pMesh.position.set(pos3D.x + (Math.random()-0.5)*20, 20, pos3D.z + (Math.random()-0.5)*20);
+                scene.add(pMesh);
+                
+                particles3D.push({
+                    mesh: pMesh,
+                    vx: (Math.random() - 0.5) * 5,
+                    vy: Math.random() * 5 + 3,
+                    vz: (Math.random() - 0.5) * 5,
+                    life: 1.0
+                });
+            }
+        }
+
+        // --- 오디오 설정 ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'coin') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'freeze') {
+                oscillator.type = 'square';
+                oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+                oscillator.frequency.linearRampToValueAtTime(200, audioCtx.currentTime + 0.5);
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'gameover') {
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(200, audioCtx.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 1);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+                oscillator.start(); oscillator.stop(audioCtx.currentTime + 1);
+            } else if (type === 'wrong') {
+                oscillator.type = 'triangle';
+                oscillator.frequency.setValueAtTime(150, audioCtx.currentTime);
+                oscillator.frequency.setValueAtTime(100, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'correct') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(600, audioCtx.currentTime);
+                oscillator.frequency.setValueAtTime(800, audioCtx.currentTime + 0.1);
+                oscillator.frequency.setValueAtTime(1000, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.4);
+            }
+        }
+
+        // --- 게임 로직 ---
+        window.onload = function() {
+            init3D();
+            
+            // 처음에는 메뉴 화면이 보이도록 렌더링 루프만 시작
+            gameState.lastFrameTime = performance.now();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        };
+
+        difficultyBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                currentDiff = e.target.getAttribute('data-level');
+                startScreen.style.display = 'none';
+                initGame();
+            });
+        });
+
+        function initGame() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            raccoon.x = w / 2;
+            raccoon.y = h / 2;
+            
+            const corners = [
+                {x: 0, y: 0}, {x: w, y: 0}, {x: 0, y: h}, {x: w, y: h}
+            ];
+            const startCorner = corners[Math.floor(Math.random() * corners.length)];
+            dinosaur.x = startCorner.x;
+            dinosaur.y = startCorner.y;
+
+            gameState = {
+                isRunning: true,
+                isPaused: false,
+                surviveTime: 0,
+                lastFrameTime: performance.now(),
+                freezeEndTime: 0,
+                isDinoFrozen: false,
+                currentFreezeDuration: diffSettings[currentDiff].freeze
+            };
+
+            dinosaur.baseSpeed = diffSettings[currentDiff].speed;
+            dinosaur.currentSpeed = dinosaur.baseSpeed;
+            
+            items = [];
+            items3D.forEach(i => scene.remove(i.mesh));
+            items3D = [];
+            
+            particles3D.forEach(p => scene.remove(p.mesh));
+            particles3D = [];
+            
+            timeDisplay.textContent = '0';
+            gameOverScreen.style.display = 'none';
+            mathModal.style.display = 'none';
+            freezeTimerContainer.style.display = 'none';
+            iceBlock3D.visible = false;
+            
+            clearInterval(survivalTimerId);
+            survivalTimerId = setInterval(() => {
+                if(gameState.isRunning && !gameState.isPaused) {
+                    gameState.surviveTime++;
+                    timeDisplay.textContent = gameState.surviveTime;
+                    
+                    const diff = diffSettings[currentDiff];
+                    if(gameState.surviveTime % diff.incInterval === 0) {
+                        dinosaur.baseSpeed += diff.speedInc;
+                        if(!gameState.isDinoFrozen) dinosaur.currentSpeed = dinosaur.baseSpeed;
+                    }
+                    
+                    if(gameState.surviveTime % 5 === 0 && items.length < 3) {
+                        spawnMathSymbol();
+                    }
+                }
+            }, 1000);
+
+            spawnMathSymbol();
+        }
+
+        function gameLoop(timestamp) {
+            const deltaTime = (timestamp - gameState.lastFrameTime) / (1000 / 60);
+            gameState.lastFrameTime = timestamp;
+
+            if (gameState.isRunning && !gameState.isPaused) {
+                handleInput();
+                moveRaccoon(deltaTime);
+                moveDinosaur(deltaTime);
+                checkCollisions();
+                updateFreezeState();
+            }
+            
+            // 3D 비주얼 업데이트 (일시정지 중에도 애니메이션은 재생)
+            update3DVisuals(timestamp, deltaTime);
+
+            renderer.render(scene, camera);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function handleInput() {
+            raccoon.targetSpeedX = 0;
+            raccoon.targetSpeedY = 0;
+
+            if (keys.ArrowLeft || keys.a) raccoon.targetSpeedX = -raccoon.speed;
+            if (keys.ArrowRight || keys.d) raccoon.targetSpeedX = raccoon.speed;
+            if (keys.ArrowUp || keys.w) raccoon.targetSpeedY = -raccoon.speed;
+            if (keys.ArrowDown || keys.s) raccoon.targetSpeedY = raccoon.speed;
+
+            if (touchState.active) {
+                const dx = touchState.currentX - touchState.startX;
+                const dy = touchState.currentY - touchState.startY;
+                const distance = Math.sqrt(dx*dx + dy*dy);
+                const maxDist = 45;
+                if (distance > 0) {
+                    const ratio = Math.min(distance, maxDist) / maxDist;
+                    raccoon.targetSpeedX = (dx / distance) * raccoon.speed * ratio;
+                    raccoon.targetSpeedY = (dy / distance) * raccoon.speed * ratio;
+                }
+            }
+
+            if (raccoon.targetSpeedX !== 0 && raccoon.targetSpeedY !== 0 && !touchState.active) {
+                const length = Math.sqrt(raccoon.targetSpeedX**2 + raccoon.targetSpeedY**2);
+                raccoon.targetSpeedX = (raccoon.targetSpeedX / length) * raccoon.speed;
+                raccoon.targetSpeedY = (raccoon.targetSpeedY / length) * raccoon.speed;
+            }
+        }
+
+        function moveRaccoon(dt) {
+            raccoon.vx += (raccoon.targetSpeedX - raccoon.vx) * 0.2;
+            raccoon.vy += (raccoon.targetSpeedY - raccoon.vy) * 0.2;
+
+            raccoon.x += raccoon.vx * dt;
+            raccoon.y += raccoon.vy * dt;
+
+            const maxX = window.innerWidth;
+            const maxY = window.innerHeight;
+
+            if (raccoon.x < 0) { raccoon.x = 0; raccoon.vx = 0; }
+            if (raccoon.x > maxX) { raccoon.x = maxX; raccoon.vx = 0; }
+            if (raccoon.y < 0) { raccoon.y = 0; raccoon.vy = 0; }
+            if (raccoon.y > maxY) { raccoon.y = maxY; raccoon.vy = 0; }
+        }
+
+        function moveDinosaur(dt) {
+            if (gameState.isDinoFrozen) return;
+
+            const dx = raccoon.x - dinosaur.x;
+            const dy = raccoon.y - dinosaur.y;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+
+            if (distance > 0) {
+                dinosaur.x += (dx / distance) * dinosaur.currentSpeed * dt;
+                dinosaur.y += (dy / distance) * dinosaur.currentSpeed * dt;
+            }
+        }
+
+        function update3DVisuals(time, dt) {
+            const timeSec = time * 0.001;
+
+            // 앵무새 위치 및 회전 연동
+            const pPos = mapTo3D(raccoon.x, raccoon.y);
+            parrot3D.position.set(pPos.x, 0, pPos.z);
+            
+            if (Math.abs(raccoon.vx) > 0.1 || Math.abs(raccoon.vy) > 0.1) {
+                // 부리가 바라보는 방향 회전. 기본모델이 +X를 향하므로 Atan2(z, x)가 아니라 -z, x
+                const angle = Math.atan2(-raccoon.vy, raccoon.vx);
+                parrot3D.rotation.y = angle;
+                
+                // 날갯짓 애니메이션
+                wingL.rotation.x = Math.sin(timeSec * 25) * 0.5;
+                wingR.rotation.x = -Math.sin(timeSec * 25) * 0.5;
+                // 위아래 바운스
+                parrot3D.position.y = Math.abs(Math.sin(timeSec * 15)) * 5;
+            } else {
+                wingL.rotation.x = 0;
+                wingR.rotation.x = 0;
+                parrot3D.position.y = 0;
+            }
+
+            // 공룡 위치 및 회전 연동
+            const dPos = mapTo3D(dinosaur.x, dinosaur.y);
+            dino3D.position.set(dPos.x, 0, dPos.z);
+
+            if (!gameState.isDinoFrozen) {
+                const dx = raccoon.x - dinosaur.x;
+                const dy = raccoon.y - dinosaur.y;
+                if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                    dino3D.rotation.y = Math.atan2(-dy, dx);
+                    // 걷기 애니메이션
+                    dinoLegL.rotation.z = Math.sin(timeSec * 12) * 0.5;
+                    dinoLegR.rotation.z = -Math.sin(timeSec * 12) * 0.5;
+                    dino3D.position.y = Math.abs(Math.sin(timeSec * 12)) * 3;
+                }
+            } else {
+                dinoLegL.rotation.z = 0;
+                dinoLegR.rotation.z = 0;
+                dino3D.position.y = 0;
+            }
+
+            // 아이템 회전 및 바운스
+            items3D.forEach(item => {
+                item.mesh.rotation.y += 0.05 * dt;
+                item.mesh.position.y = 15 + Math.sin(timeSec * 5 + item.mesh.uuid.charCodeAt(0)) * 5;
+            });
+
+            // 파티클 업데이트
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const p = particles3D[i];
+                p.mesh.position.x += p.vx * dt;
+                p.mesh.position.y += p.vy * dt;
+                p.mesh.position.z += p.vz * dt;
+                p.mesh.rotation.x += 0.1 * dt;
+                p.mesh.rotation.y += 0.1 * dt;
+                p.vy -= 0.2 * dt; // 중력
+                p.life -= 0.02 * dt;
+                
+                p.mesh.scale.setScalar(Math.max(0, p.life));
+                
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles3D.splice(i, 1);
+                }
+            }
+            
+            // 카메라가 앵무새를 뒤에서(또는 약간 옆에서) 낮게 따라가며 자세히 볼 수 있는 뷰 (3인칭 로우 앵글)
+            const targetCamX = pPos.x;
+            const targetCamY = 80; // 높이를 대폭 낮춰서 옆/뒷모습이 잘 보이게 함
+            const targetCamZ = pPos.z + 180; // 캐릭터에 더 가까이 접근
+            
+            camera.position.x += (targetCamX - camera.position.x) * 0.1 * dt;
+            camera.position.y += (targetCamY - camera.position.y) * 0.1 * dt;
+            camera.position.z += (targetCamZ - camera.position.z) * 0.1 * dt;
+            
+            // 시점은 앵무새 몸통 높이(y=20)를 부드럽게 바라보도록 설정
+            camera.lookAt(pPos.x, 20, pPos.z);
+        }
+
+        function checkCollisions() {
+            const collisionDist = (entitySize.raccoon/2 + entitySize.dinosaur/2) * 0.7;
+            const dx = raccoon.x - dinosaur.x;
+            const dy = raccoon.y - dinosaur.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < collisionDist) {
+                gameOver();
+                return;
+            }
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                const item = items[i];
+                const ix = item.x - raccoon.x;
+                const iy = item.y - raccoon.y;
+                const itemDist = Math.sqrt(ix*ix + iy*iy);
+                
+                if (itemDist < (entitySize.raccoon/2 + entitySize.item/2)) {
+                    playSound('coin');
+                    createParticles3D(item.x, item.y, 0xfacc15, 8); // 노란색 파티클
+                    
+                    // 3D 메시 삭제
+                    const item3DIdx = items3D.findIndex(i3 => i3.logicalId === item);
+                    if (item3DIdx > -1) {
+                        scene.remove(items3D[item3DIdx].mesh);
+                        items3D.splice(item3DIdx, 1);
+                    }
+                    items.splice(i, 1);
+                    
+                    startMathProblem();
+                    break;
+                }
+            }
+        }
+
+        function spawnMathSymbol() {
+            const margin = 80;
+            const x = margin + Math.random() * (window.innerWidth - margin * 2);
+            const y = margin + Math.random() * (window.innerHeight - margin * 2);
+            
+            const distToRaccoon = Math.sqrt(Math.pow(x - raccoon.x, 2) + Math.pow(y - raccoon.y, 2));
+            if (distToRaccoon < 150) return; 
+
+            const newItem = { x, y };
+            items.push(newItem);
+            spawnMathSymbol3D(newItem);
+        }
+
+        function startMathProblem() {
+            gameState.isPaused = true;
+            let type = Math.floor(Math.random() * 3);
+            let qHtml = "";
+            let ansStr = "";
+            
+            if (type === 0) {
+                let x = Math.floor(Math.random() * 11) - 5;
+                if (x === 0) x = 3;
+                let a = Math.floor(Math.random() * 6) + 2; 
+                if (Math.random() < 0.5) a = -a;
+                let b = Math.floor(Math.random() * 19) - 9; 
+                let c = a * x + b;
+                
+                let bStr = b > 0 ? `+ ${b}` : (b < 0 ? `- ${Math.abs(b)}` : "");
+                qHtml = `
+                    <div class="text-xl font-bold text-gray-700 mb-2">다음 일차방정식의 해 <span class="text-red-500 underline">x</span>를 구하세요.</div>
+                    <div class="text-3xl my-3 font-extrabold text-blue-700 font-mono">${a}x ${bStr} = ${c}</div>
+                `;
+                ansStr = x.toString();
+            } else if (type === 1) {
+                let variant = Math.floor(Math.random() * 2);
+                if (variant === 0) {
+                    let a = Math.floor(Math.random() * 4) + 2; 
+                    let b = Math.floor(Math.random() * 6) + 2; 
+                    let c = Math.floor(Math.random() * 4) + 1; 
+                    let powerVal = Math.pow(-a, 2);
+                    let multVal = b * (-c);
+                    qHtml = `
+                        <div class="text-xl font-bold text-gray-700 mb-2">다음 식을 계산한 결과는?</div>
+                        <div class="text-3xl my-3 font-extrabold text-blue-700 font-mono">(-${a})² + ${b} × (-${c})</div>
+                    `;
+                    ansStr = (powerVal + multVal).toString();
+                } else {
+                    let a = Math.floor(Math.random() * 5) + 2;
+                    let b = Math.floor(Math.random() * 4) + 2;
+                    let c = Math.floor(Math.random() * 4) + 1;
+                    let d = Math.floor(Math.random() * 4) + 2;
+                    let val1 = a * (-b);
+                    let val2 = (-c) * d;
+                    qHtml = `
+                        <div class="text-xl font-bold text-gray-700 mb-2">다음 식을 계산한 결과는?</div>
+                        <div class="text-3xl my-3 font-extrabold text-blue-700 font-mono">${a} × (-${b}) - (-${c}) × ${d}</div>
+                    `;
+                    ansStr = (val1 - val2).toString();
+                }
+            } else {
+                let variant = Math.floor(Math.random() * 2);
+                if (variant === 0) {
+                    let xVal = Math.floor(Math.random() * 7) - 3; 
+                    if (xVal === 0) xVal = -2;
+                    let a = Math.floor(Math.random() * 6) + 2;
+                    if (Math.random() < 0.5) a = -a;
+                    let b = Math.floor(Math.random() * 15) - 7;
+                    let bStr = b > 0 ? `+ ${b}` : (b < 0 ? `- ${Math.abs(b)}` : "");
+                    
+                    qHtml = `
+                        <div class="text-xl font-bold text-gray-700 mb-2">식의 값을 계산하세요.</div>
+                        <div class="text-2xl font-bold text-gray-600 font-mono mb-1">x = ${xVal} 일 때,</div>
+                        <div class="text-3xl my-1 font-extrabold text-blue-700 font-mono">${a}x ${bStr}</div>
+                    `;
+                    ansStr = (a * xVal + b).toString();
+                } else {
+                    let xVal = Math.floor(Math.random() * 5) + 2; 
+                    if (Math.random() < 0.5) xVal = -xVal;
+                    let yVal = Math.floor(Math.random() * 8) + 2; 
+                    if (Math.random() < 0.5) yVal = -yVal;
+                    let a = xVal * yVal; 
+                    
+                    qHtml = `
+                        <div class="text-xl font-bold text-gray-700 mb-2">반비례 관계의 상수 <span class="text-red-500 underline">a</span>의 값은?</div>
+                        <div class="text-xl font-semibold text-gray-600 mb-1">y가 x에 반비례하고,</div>
+                        <div class="text-2xl my-2 font-extrabold text-blue-700 font-mono">x = ${xVal} 일 때 y = ${yVal} 이다. (y = a/x)</div>
+                    `;
+                    ansStr = a.toString();
+                }
+            }
+            
+            correctAnswer = ansStr;
+            mathQuestionEl.innerHTML = qHtml;
+            
+            const options = [correctAnswer];
+            let val = parseInt(ansStr);
+            while (options.length < 4) {
+                let offset = Math.floor(Math.random() * 11) - 5;
+                if (offset === 0) offset = 3;
+                let wrongAnswer = (val + offset).toString();
+                if (!options.includes(wrongAnswer)) options.push(wrongAnswer);
+            }
+            options.sort(() => Math.random() - 0.5);
+            
+            mathOptionsContainer.innerHTML = '';
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'btn bg-gray-200 text-gray-800 hover:bg-blue-100 hover:text-blue-600 font-bold py-3 rounded-xl text-xl border-2 border-gray-300';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(opt);
+                mathOptionsContainer.appendChild(btn);
+            });
+            
+            mathFeedback.textContent = '';
+            mathModal.style.display = 'block';
+        }
+
+        function checkAnswer(selected) {
+            if (selected === correctAnswer) {
+                playSound('correct');
+                mathFeedback.textContent = `정답! 공룡이 ${diffSettings[currentDiff].freeze / 1000}초 멈추지만 속도가 빨라집니다! ❄️`;
+                mathFeedback.className = 'mt-4 text-lg font-bold h-6 text-green-500';
+                
+                // 공룡 가속! (난이도에 따라 상승폭 다름)
+                dinosaur.baseSpeed += diffSettings[currentDiff].speedInc * 2;
+                
+                setTimeout(() => {
+                    mathModal.style.display = 'none';
+                    gameState.isPaused = false;
+                    freezeDinosaur(diffSettings[currentDiff].freeze);
+                }, 1000);
+            } else {
+                playSound('wrong');
+                mathFeedback.textContent = `오답입니다! 정답은 [ ${correctAnswer} ] 이었습니다!`;
+                mathFeedback.className = 'mt-4 text-lg font-bold h-6 text-red-500';
+                
+                const dx = raccoon.x - dinosaur.x;
+                const dy = raccoon.y - dinosaur.y;
+                dinosaur.x += dx * 0.25;
+                dinosaur.y += dy * 0.25;
+                
+                setTimeout(() => {
+                    mathModal.style.display = 'none';
+                    gameState.isPaused = false;
+                }, 1800);
+            }
+        }
+
+        function freezeDinosaur(duration) {
+            playSound('freeze');
+            gameState.isDinoFrozen = true;
+            gameState.freezeEndTime = performance.now() + duration;
+            gameState.currentFreezeDuration = duration;
+            
+            iceBlock3D.visible = true; // 3D 얼음 큐브 활성화
+            createParticles3D(dinosaur.x, dinosaur.y, 0x67e8f9, 15); // 하늘색 얼음 파티클
+            
+            freezeTimerContainer.style.display = 'block';
+            updateFreezeUI(duration);
+        }
+
+        function updateFreezeState() {
+            if (gameState.isDinoFrozen) {
+                const now = performance.now();
+                const remaining = gameState.freezeEndTime - now;
+                
+                if (remaining <= 0) {
+                    gameState.isDinoFrozen = false;
+                    iceBlock3D.visible = false;
+                    dinosaur.currentSpeed = dinosaur.baseSpeed;
+                    freezeTimerContainer.style.display = 'none';
+                } else {
+                    updateFreezeStateUI(remaining);
+                }
+            }
+        }
+
+        function updateFreezeStateUI(remaining) {
+            const total = gameState.currentFreezeDuration || 2500;
+            const percentage = Math.max(0, (remaining / total) * 100);
+            freezeTimerBar.style.width = `${percentage}%`;
+            freezeTimerText.textContent = `${(remaining / 1000).toFixed(1)}초`;
+        }
+
+        function updateFreezeUI(remaining = 2500) {
+            freezeTimerBar.style.width = `100%`;
+            freezeTimerText.textContent = `${(remaining / 1000).toFixed(1)}초`;
+        }
+
+        function gameOver() {
+            gameState.isRunning = false;
+            clearInterval(survivalTimerId);
+            playSound('gameover');
+            
+            // 패배 연출: 공룡이 커지고 앵무새가 사라짐
+            dino3D.scale.set(1.5, 1.5, 1.5);
+            parrot3D.visible = false;
+
+            finalTimeDisplay.textContent = gameState.surviveTime;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // 입력 리스너
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        restartBtn.addEventListener('click', () => {
+            dino3D.scale.set(1, 1, 1);
+            parrot3D.visible = true;
+            gameOverScreen.style.display = 'none';
+            startScreen.style.display = 'flex';
+        });
+
+        // 조이패드 이벤트
+        joypad.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = joypad.getBoundingClientRect();
+            touchState.active = true;
+            touchState.startX = rect.left + rect.width/2;
+            touchState.startY = rect.top + rect.height/2;
+            touchState.currentX = touch.clientX;
+            touchState.currentY = touch.clientY;
+            updateJoypadKnob();
+        });
+
+        joypad.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!touchState.active) return;
+            const touch = e.touches[0];
+            touchState.currentX = touch.clientX;
+            touchState.currentY = touch.clientY;
+            updateJoypadKnob();
+        });
+
+        joypad.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            touchState.active = false;
+            joypadKnob.style.transform = `translate(-50%, -50%)`;
+            raccoon.targetSpeedX = 0;
+            raccoon.targetSpeedY = 0;
+        });
+
+        function updateJoypadKnob() {
+            const dx = touchState.currentX - touchState.startX;
+            const dy = touchState.currentY - touchState.startY;
+            const distance = Math.sqrt(dx*dx + dy*dy);
+            const maxDist = 45;
+            let knobX = dx;
+            let knobY = dy;
+            if (distance > maxDist) {
+                knobX = (dx / distance) * maxDist;
+                knobY = (dy / distance) * maxDist;
+            }
+            joypadKnob.style.transform = `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+        }
+
+        // 창 크기 변경 대응
+        function updateCameraSize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            
+            // 초기 위치 (게임 루프에서 캐릭터에게 부드럽게 이동함)
+            camera.position.set(0, 150, 400);
+            camera.lookAt(0, 0, 0);
+            
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.addEventListener('resize', () => {
+            updateCameraSize();
+            
+            // 화면이 줄어들었을 때 캐릭터가 화면 밖에 나가는 것 방지
+            if (raccoon.x > window.innerWidth) raccoon.x = window.innerWidth;
+            if (raccoon.y > window.innerHeight) raccoon.y = window.innerHeight;
+            if (dinosaur.x > window.innerWidth) dinosaur.x = window.innerWidth;
+            if (dinosaur.y > window.innerHeight) dinosaur.y = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>
