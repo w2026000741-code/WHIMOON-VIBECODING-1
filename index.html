@@ -340,6 +340,7 @@
         let wingL, wingR, dinoLegL, dinoLegR;
         let particles3D = [];
         let items3D = []; // 3D 메시 연동 배열
+        let floor, gridHelper; // 무한 맵을 위한 전역 변수 추가
 
         function init3D() {
             scene = new THREE.Scene();
@@ -365,13 +366,18 @@
             dirLight.shadow.camera.bottom = -500;
             scene.add(dirLight);
 
-            // 바닥 (격자무늬 효과를 위해 약간 어두운 점들 대신 심플한 플레인 사용)
-            const floorGeo = new THREE.PlaneGeometry(3000, 3000);
+            // 바닥 (무한하게 보이도록 설정)
+            const floorGeo = new THREE.PlaneGeometry(8000, 8000);
             const floorMat = new THREE.MeshLambertMaterial({ color: 0xa7f3d0 });
-            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor = new THREE.Mesh(floorGeo, floorMat);
             floor.rotation.x = -Math.PI / 2;
             floor.receiveShadow = true;
             scene.add(floor);
+
+            // 속도감을 위한 그리드 헬퍼 (움직임을 시각적으로 보여줌)
+            gridHelper = new THREE.GridHelper(8000, 160, 0x10b981, 0x6ee7b7);
+            gridHelper.position.y = 0.1;
+            scene.add(gridHelper);
 
             // 앵무새 모델 생성
             createParrot3D();
@@ -618,12 +624,11 @@
             raccoon.x = w / 2;
             raccoon.y = h / 2;
             
-            const corners = [
-                {x: 0, y: 0}, {x: w, y: 0}, {x: 0, y: h}, {x: w, y: h}
-            ];
-            const startCorner = corners[Math.floor(Math.random() * corners.length)];
-            dinosaur.x = startCorner.x;
-            dinosaur.y = startCorner.y;
+            // 공룡을 앵무새에게서 적당히 먼 임의의 방향에 스폰
+            const spawnAngle = Math.random() * Math.PI * 2;
+            const spawnDist = 800; // 충분히 먼 거리
+            dinosaur.x = raccoon.x + Math.cos(spawnAngle) * spawnDist;
+            dinosaur.y = raccoon.y + Math.sin(spawnAngle) * spawnDist;
 
             gameState = {
                 isRunning: true,
@@ -726,13 +731,7 @@
             raccoon.x += raccoon.vx * dt;
             raccoon.y += raccoon.vy * dt;
 
-            const maxX = window.innerWidth;
-            const maxY = window.innerHeight;
-
-            if (raccoon.x < 0) { raccoon.x = 0; raccoon.vx = 0; }
-            if (raccoon.x > maxX) { raccoon.x = maxX; raccoon.vx = 0; }
-            if (raccoon.y < 0) { raccoon.y = 0; raccoon.vy = 0; }
-            if (raccoon.y > maxY) { raccoon.y = maxY; raccoon.vy = 0; }
+            // 벽에 부딪혀 멈추는 로직 제거 (무한 맵)
         }
 
         function moveDinosaur(dt) {
@@ -755,6 +754,15 @@
             const pPos = mapTo3D(raccoon.x, raccoon.y);
             parrot3D.position.set(pPos.x, 0, pPos.z);
             
+            // 무한 맵 효과를 위해 바닥과 그리드를 앵무새 위치에 맞춰 이동
+            if (floor && gridHelper) {
+                floor.position.x = pPos.x;
+                floor.position.z = pPos.z;
+                // 그리드는 50 단위로 스냅하여 텍스처가 미끄러지는 현상 방지
+                gridHelper.position.x = Math.floor(pPos.x / 50) * 50;
+                gridHelper.position.z = Math.floor(pPos.z / 50) * 50;
+            }
+
             if (Math.abs(raccoon.vx) > 0.1 || Math.abs(raccoon.vy) > 0.1) {
                 // 부리가 바라보는 방향 회전. 기본모델이 +X를 향하므로 Atan2(z, x)가 아니라 -z, x
                 const angle = Math.atan2(-raccoon.vy, raccoon.vx);
@@ -865,12 +873,12 @@
         }
 
         function spawnMathSymbol() {
-            const margin = 80;
-            const x = margin + Math.random() * (window.innerWidth - margin * 2);
-            const y = margin + Math.random() * (window.innerHeight - margin * 2);
+            // 앵무새 주변의 일정 반경 내에 아이템 동적 생성 (화면 밖 무한 맵 대응)
+            const radius = 300 + Math.random() * 200; // 300 ~ 500 거리
+            const angle = Math.random() * Math.PI * 2;
             
-            const distToRaccoon = Math.sqrt(Math.pow(x - raccoon.x, 2) + Math.pow(y - raccoon.y, 2));
-            if (distToRaccoon < 150) return; 
+            const x = raccoon.x + Math.cos(angle) * radius;
+            const y = raccoon.y + Math.sin(angle) * radius;
 
             const newItem = { x, y };
             items.push(newItem);
@@ -1140,12 +1148,6 @@
 
         window.addEventListener('resize', () => {
             updateCameraSize();
-            
-            // 화면이 줄어들었을 때 캐릭터가 화면 밖에 나가는 것 방지
-            if (raccoon.x > window.innerWidth) raccoon.x = window.innerWidth;
-            if (raccoon.y > window.innerHeight) raccoon.y = window.innerHeight;
-            if (dinosaur.x > window.innerWidth) dinosaur.x = window.innerWidth;
-            if (dinosaur.y > window.innerHeight) dinosaur.y = window.innerHeight;
         });
 
     </script>
